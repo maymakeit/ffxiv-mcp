@@ -56,7 +56,7 @@ Examples:
       const data = { count: page.results.length, results: page.results, ...(page.next && page.results.length === limit ? { next_cursor: page.next } : {}) };
       if (response_format === "json") return json(data);
       if (!page.results.length) return text(`Nothing in ${sheets.join(", ")} matches ${query}. Try ~ instead of = for a partial match.`);
-      let out = [`# ${sheets.join(", ")}: ${query}`, "", ...page.results.map(rowBlock)].join("\n\n");
+      let out = [`# ${sheets.join(", ")}: ${query}`, ...page.results.map(rowBlock)].join("\n\n");
       if (out.length > CHARACTER_LIMIT) out = `${out.slice(0, CHARACTER_LIMIT)}\n\n(Cut short: ask for fewer fields or a smaller limit.)`;
       if (data.next_cursor) out += `\n\nMore results: call again with cursor="${data.next_cursor}".`;
       return text(out);

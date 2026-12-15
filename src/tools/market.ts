@@ -23,7 +23,10 @@ async function resolveItems(deps: Deps, items: (number | string)[], language: La
   const unknown: string[] = [];
   for (const item of items) {
     if (typeof item === "number" || /^\d+$/.test(item)) {
-      ids.push(Number(item));
+      const id = Number(item);
+      ids.push(id);
+      const row = await deps.xivapi.row({ sheet: "Item", row: id, fields: ["Name"], language }, signal).catch(() => undefined);
+      if (row?.fields.Name) names.set(id, String(row.fields.Name));
       continue;
     }
     const hit = await deps.xivapi.findItem(item, language, signal);
