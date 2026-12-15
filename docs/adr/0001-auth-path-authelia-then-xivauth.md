@@ -8,3 +8,7 @@ For v1 the server is only an OAuth resource server that verifies Authelia-issued
 
 - Authelia is a stopgap and will be removed, not kept alongside XIVAuth.
 - XIVAuth's developer agreement forbids tracking users: the broker may keep a user's verified Lodestone IDs only to serve that user.
+
+## Status
+
+The XIVAuth end state is built: see [ADR 0003](0003-own-oauth-server-backed-by-xivauth.md). Authelia verification has been removed from the code.
