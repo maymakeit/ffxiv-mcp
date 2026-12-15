@@ -57,6 +57,8 @@ npm run build
 npm run smoke     # calls every tool against the live sources; needs internet
 ```
 
+The **CI** workflow (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build` and `npm test` on Node 22 for every pull request and every push to `main`. The live smoke test is not part of CI.
+
 ## Deployment (homelab)
 
 A Coolify application built from this repository's `Dockerfile` ([ADR 0002](docs/adr/0002-coolify-managed-deploy.md)). Redeploy from Coolify after merging to `main`: GitHub's push webhook can't reach Coolify yet, because the Coolify dashboard sits behind Authelia.
