@@ -1,0 +1,40 @@
+{
+  "name": "ffxiv-mcp-server",
+  "version": "0.1.0",
+  "description": "MCP server for Final Fantasy XIV data: FFXIV Collect, XIVAPI, Universalis and the Lodestone",
+  "type": "module",
+  "bin": {
+    "ffxiv-mcp-server": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "test": "tsx --test test/*.test.ts",
+    "smoke": "tsx scripts/smoke.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/express": "^2.0.2",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "cheerio": "^1.2.0",
+    "express": "^5.3.0",
+    "jose": "^6.3.1",
+    "lru-cache": "^11.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}
