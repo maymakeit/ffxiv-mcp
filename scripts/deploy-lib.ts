@@ -18,10 +18,15 @@ export interface WaitOptions {
   intervalMs: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** True when a live commit is a later push to main that replaced ours (Coolify builds the branch tip). */
+  supersededBy?: (liveCommit: string) => Promise<boolean>;
 }
 
-/** Polls the public health endpoint until it reports `commit`. Errors and non-200s count as "not yet". */
-export async function waitForCommit(fetchFn: Fetch, healthUrl: string, commit: string, opts: WaitOptions): Promise<void> {
+/**
+ * Polls the public health endpoint until it reports `commit`, or a newer commit that superseded it.
+ * Returns the live commit. Errors and non-200s count as "not yet".
+ */
+export async function waitForCommit(fetchFn: Fetch, healthUrl: string, commit: string, opts: WaitOptions): Promise<string> {
   const now = opts.now ?? Date.now;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const deadline = now() + opts.timeoutMs;
@@ -31,7 +36,8 @@ export async function waitForCommit(fetchFn: Fetch, healthUrl: string, commit: s
       const res = await fetchFn(healthUrl, { headers: { accept: "application/json" } });
       if (res.ok) {
         const body = (await res.json()) as { commit?: string | null };
-        if (body.commit === commit) return;
+        if (body.commit === commit) return commit;
+        if (body.commit && opts.supersededBy && (await opts.supersededBy(body.commit))) return body.commit;
         seen = `commit ${body.commit ?? "null"}`;
       } else {
         seen = `HTTP ${res.status}`;

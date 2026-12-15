@@ -74,3 +74,16 @@ test("assertAnonymousRefused passes on 401 and fails on anything else", async ()
     /200/
   );
 });
+
+test("waitForCommit also accepts a newer commit that superseded this one", async () => {
+  let now = 0;
+  const { fn } = fakeFetch([json({ ok: true, commit: "old" }), json({ ok: true, commit: "newer" })]);
+  const seen = await waitForCommit(fn, "https://ffxiv.example/healthz", "new", {
+    timeoutMs: 60_000,
+    intervalMs: 10_000,
+    now: () => now,
+    sleep: async (ms) => void (now += ms),
+    supersededBy: async (c) => c === "newer"
+  });
+  assert.equal(seen, "newer");
+});
