@@ -36,7 +36,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const authMode = (env.AUTH_MODE ?? (transport === "http" ? "oidc" : "none")) as Config["authMode"];
   if (authMode !== "oidc" && authMode !== "none") throw new Error(`AUTH_MODE must be "oidc" or "none", got "${authMode}"`);
 
-  const host = env.HOST ?? (transport === "http" ? "0.0.0.0" : "127.0.0.1");
+  // "::" listens on IPv4 and IPv6, so health checks against "localhost" (often ::1) work too.
+  const host = env.HOST ?? (transport === "http" ? "::" : "127.0.0.1");
   const localOnly = ["127.0.0.1", "localhost", "::1"].includes(host);
   if (transport === "http" && authMode === "none" && !localOnly) {
     // ADR 0001: no anonymous access on anything reachable from outside.

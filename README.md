@@ -32,7 +32,7 @@ Character tools default to the Owner's **Main** when no `lodestone_id` is given.
 | Variable | Default | Meaning |
 |---|---|---|
 | `TRANSPORT` | `stdio` | `stdio` for a local client, `http` for Streamable HTTP |
-| `PORT` / `HOST` | `8000` / `0.0.0.0` | HTTP listen address |
+| `PORT` / `HOST` | `8000` / `::` (all IPv4 and IPv6) | HTTP listen address |
 | `PUBLIC_URL` | `http://localhost:8000/mcp` | Public URL of the MCP endpoint; also the token audience |
 | `ALLOWED_HOSTS` | host of `PUBLIC_URL` | Comma-separated `Host` headers to accept |
 | `AUTH_MODE` | `oidc` over HTTP, `none` on stdio | `none` is refused unless `HOST` is localhost |
@@ -59,9 +59,9 @@ npm run smoke     # calls every tool against the live sources; needs internet
 
 ## Deployment (homelab)
 
-A Coolify application built from this repository's `Dockerfile` and redeployed on every push to `main` ([ADR 0002](docs/adr/0002-coolify-managed-deploy.md)).
+A Coolify application built from this repository's `Dockerfile` ([ADR 0002](docs/adr/0002-coolify-managed-deploy.md)). Redeploy from Coolify after merging to `main`: GitHub's push webhook can't reach Coolify yet, because the Coolify dashboard sits behind Authelia.
 
-- **Coolify app**: public GitHub repo `maymakeit/ffxiv-mcp`, branch `main`, build pack Dockerfile, port `8000`, domains `https://ffxiv.maymakeit.dev` and `https://ffxiv.maymakeit.com`, auto-deploy on, memory limit 256 MB (the box has no swap).
+- **Coolify app**: public GitHub repo `maymakeit/ffxiv-mcp`, branch `main`, build pack Dockerfile, port `8000`, domains `https://ffxiv.maymakeit.dev` and `https://ffxiv.maymakeit.com`, memory limit 256 MB (the box has no swap), health check `/healthz` on host `127.0.0.1`.
 - **Environment**: `TRANSPORT=http`, `PUBLIC_URL=https://ffxiv.maymakeit.dev/mcp`, `ALLOWED_HOSTS=ffxiv.maymakeit.dev,ffxiv.maymakeit.com`, `OIDC_CLIENT_ID=claude-ffxiv-mcp`, `OWNER_LODESTONE_IDS=<Main>,<Alts>`.
 - **Authelia**: an OIDC client `claude-ffxiv-mcp` like vault-mcp's (confidential, PKCE S256, redirect `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`, audience `https://ffxiv.maymakeit.dev/mcp`, JWT access tokens).
 - **Check**: `curl -i https://ffxiv.maymakeit.dev/mcp` must answer **401** with a `WWW-Authenticate` header.
