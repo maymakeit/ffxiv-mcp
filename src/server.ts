@@ -11,6 +11,7 @@ import { registerCharacterTools } from "./tools/character.js";
 import { registerCollectionTools } from "./tools/collection.js";
 import { registerDataTools } from "./tools/data.js";
 import { registerMarketTools } from "./tools/market.js";
+import { registerRecipeTools } from "./tools/recipe.js";
 import type { Deps } from "./tools/shared.js";
 
 export const SERVER_NAME = "ffxiv-mcp-server";
@@ -42,5 +43,6 @@ export function createServer(config: Config, sources: ReturnType<typeof createSo
   registerCollectionTools(server, deps);
   registerDataTools(server, deps);
   registerMarketTools(server, deps);
+  registerRecipeTools(server, deps);
   return server;
 }

@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { COLLECTION_NAMES, type Collectible } from "../sources/ffxivcollect.js";
+import type { EquippedGear } from "../sources/lodestone.js";
 import {
   formatInput,
   json,
@@ -29,6 +30,25 @@ export function collectibleLine(c: Collectible): string {
   const source = c.sources?.[0];
   if (source) bits.push(`from ${source.type}: ${source.text}`);
   return `- ${bits.join(" · ")}`;
+}
+
+export function gearMarkdown(g: EquippedGear): string {
+  const lines = [
+    `# ${g.name} — ${g.world}${g.dataCenter ? ` [${g.dataCenter}]` : ""}`,
+    [g.job ? `${g.job}${g.level ? ` Lv. ${g.level}` : ""}` : g.level ? `Level ${g.level}` : "", g.averageItemLevel !== undefined ? `average item level ${g.averageItemLevel}` : "", `Lodestone ID ${g.lodestoneId}`]
+      .filter(Boolean)
+      .join(" · "),
+    "",
+    "| Slot | Item | iLvl | Materia | Glamour |",
+    "|---|---|---|---|---|"
+  ];
+  for (const p of g.gear) {
+    const glamour = p.glamour ? `${p.glamour}${p.dyes.length ? ` (${p.dyes.join(", ")})` : ""}` : p.dyes.length ? `dyed ${p.dyes.join(", ")}` : "";
+    lines.push(`| ${p.slotName} | ${p.name} | ${p.itemLevel ?? ""} | ${p.materia.join(", ")} | ${glamour} |`);
+  }
+  if (!g.gear.length) lines.push("| — | Nothing equipped | | | |");
+  lines.push("", "From the Lodestone, which updates when the Character logs out or changes gear in game; it can lag behind. Average item level is calculated the game's way.");
+  return lines.join("\n");
 }
 
 export function registerCharacterTools(server: McpServer, deps: Deps): void {
@@ -127,6 +147,27 @@ Examples:
         if (!meta.total) return `Lodestone ID ${id} has no ${status} ${collection}${name_contains ? ` matching '${name_contains}'` : ""}.`;
         return [`# ${status === "owned" ? "Owned" : "Missing"} ${collection} — Lodestone ID ${id}`, `Showing ${page.length} of ${meta.total}.`, "", ...page.map(collectibleLine)].join("\n") + moreHint(meta);
       }, collection);
+    }
+  );
+
+  registerFfxivTool(
+    server,
+    deps,
+    "ffxiv_character_get_gear",
+    {
+      title: "Get a Character's equipped gear",
+      description: `Get the gear a Character is wearing right now, from their Lodestone page: each slot's Item and item level, melded materia, glamour and dyes, plus the active job and average item level.
+
+Omit lodestone_id for the caller's Main. Shows only what is equipped on the job the Character last logged out on; it cannot compare against best-in-slot sets.
+Examples:
+  - "What am I wearing?" -> (no arguments)
+  - "What's my alt's gear?" -> lodestone_id="12345678"`,
+      inputSchema: z.strictObject({ lodestone_id: lodestoneIdInput, response_format: formatInput })
+    },
+    async ({ lodestone_id, response_format }, ctx) => {
+      const id = resolveCharacter(deps, lodestone_id);
+      const gear = await deps.lodestone.equippedGear(id, ctx.mcpReq.signal);
+      return response_format === "json" ? json(gear as unknown as Record<string, unknown>) : text(gearMarkdown(gear));
     }
   );
 }

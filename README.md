@@ -7,7 +7,7 @@ An MCP server that gives an AI assistant read-only access to Final Fantasy XIV d
 | [FFXIV Collect](https://ffxivcollect.com) | Collections (mounts, minions, achievements…) and a Character's owned/missing entries | none, non-commercial use |
 | [XIVAPI v2](https://v2.xivapi.com) | The game's own data sheets (items, actions, quests, recipes…) | none |
 | [Universalis](https://universalis.app) | Market board prices and sale history | none |
-| [Lodestone](https://na.finalfantasyxiv.com/lodestone/) | Character search by name (scraped, no API) | none |
+| [Lodestone](https://na.finalfantasyxiv.com/lodestone/) | Character search by name and equipped gear (scraped, no API) | none |
 
 The words used here (Character, Main, Collection, Collectible, World…) are defined in [CONTEXT.md](CONTEXT.md). Design decisions are in [docs/adr](docs/adr).
 
@@ -18,10 +18,12 @@ The words used here (Character, Main, Collection, Collectible, World…) are def
 | `ffxiv_character_find` | Find a Character's Lodestone ID by name and World |
 | `ffxiv_character_get_summary` | See a Character's completion for every Collection |
 | `ffxiv_character_list_collectibles` | List what a Character owns or is missing in one Collection, with how to obtain it |
+| `ffxiv_character_get_gear` | See a Character's equipped gear: item levels, materia, glamour, job and average item level |
 | `ffxiv_collection_search` | Search a Collection by name, patch or raw filters |
 | `ffxiv_collection_get_collectible` | Get every detail of one Collectible |
 | `ffxiv_data_search` | Search game data sheets with XIVAPI's query syntax |
 | `ffxiv_data_get_row` | Get one row of a game data sheet |
+| `ffxiv_data_get_recipes` | How to craft an Item: job, level, ingredients, and optionally their market cost |
 | `ffxiv_market_get_prices` | Current market board listings and prices (item names or IDs) |
 | `ffxiv_market_get_history` | Recent sales and price range |
 
@@ -56,6 +58,8 @@ npm test          # unit tests, no network
 npm run build
 npm run smoke     # calls every tool against the live sources; needs internet
 ```
+
+Behind an HTTPS proxy, run the smoke test with `NODE_USE_ENV_PROXY=1` (Node 22.21+), and `NODE_EXTRA_CA_CERTS` if the proxy has its own CA; both are passed to the server it starts.
 
 ## Deployment (homelab)
 

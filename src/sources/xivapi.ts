@@ -24,6 +24,67 @@ const describeError = (status: number, body: unknown): string | undefined => {
   return undefined;
 };
 
+export interface Ingredient {
+  itemId: number;
+  name: string;
+  amount: number;
+}
+
+export interface Recipe {
+  recipeId: number;
+  item: { id: number; name: string };
+  job: string;
+  level?: number;
+  stars?: number;
+  yield: number;
+  canHq?: boolean;
+  expert?: boolean;
+  /** The master recipe book it needs, if any. */
+  masterBook?: string;
+  ingredients: Ingredient[];
+}
+
+export const RECIPE_FIELDS = [
+  "ItemResult.Name",
+  "AmountResult",
+  "CraftType.Name",
+  "RecipeLevelTable.ClassJobLevel",
+  "RecipeLevelTable.Stars",
+  "CanHq",
+  "IsExpert",
+  "SecretRecipeBook.Name",
+  "Ingredient[].Name",
+  "AmountIngredient"
+];
+
+type Link = { row_id?: number; value?: number; fields?: Record<string, unknown> };
+const linkName = (l: unknown) => String((l as Link | undefined)?.fields?.Name ?? "");
+
+/** Turns a Recipe row fetched with RECIPE_FIELDS into a Recipe; empty ingredient slots are dropped. */
+export function shapeRecipe(row: SheetRow): Recipe {
+  const f = row.fields;
+  const result = f.ItemResult as Link | undefined;
+  const level = (f.RecipeLevelTable as Link | undefined)?.fields;
+  const amounts = (f.AmountIngredient as number[] | undefined) ?? [];
+  const ingredients = ((f.Ingredient as Link[] | undefined) ?? [])
+    .map((ing, i) => ({ itemId: ing.row_id ?? 0, name: linkName(ing), amount: amounts[i] ?? 0 }))
+    .filter((ing) => ing.itemId > 0 && ing.amount > 0);
+  const book = linkName(f.SecretRecipeBook);
+  const stars = Number(level?.Stars ?? 0);
+  return {
+    recipeId: row.row_id,
+    item: { id: result?.row_id ?? 0, name: linkName(result) },
+    job: linkName(f.CraftType),
+    ...(level?.ClassJobLevel !== undefined ? { level: Number(level.ClassJobLevel) } : {}),
+    ...(stars ? { stars } : {}),
+    yield: Number(f.AmountResult ?? 1),
+    ...(f.CanHq !== undefined ? { canHq: Boolean(f.CanHq) } : {}),
+    ...(f.IsExpert ? { expert: true } : {}),
+    ...(book ? { masterBook: book } : {}),
+    ingredients
+  };
+}
+
 export class Xivapi {
   constructor(private readonly userAgent: string) {}
 
@@ -52,6 +113,12 @@ export class Xivapi {
     if (params.fields?.length) url.searchParams.set("fields", params.fields.join(","));
     url.searchParams.set("language", params.language);
     return fetchSource<SheetRow>(url, { source: SOURCE, ttlMs: 24 * HOUR, userAgent: this.userAgent, signal, describeError });
+  }
+
+  /** Every Recipe that makes the Item: an Item can have one per crafting job. */
+  async recipesFor(itemId: number, language: Language, signal?: AbortSignal): Promise<Recipe[]> {
+    const page = await this.search({ sheets: ["Recipe"], query: `ItemResult=${itemId}`, fields: RECIPE_FIELDS, limit: 20, language }, signal);
+    return page.results.map(shapeRecipe);
   }
 
   /** Resolve an Item name to its ID: an exact name match first, then the best partial match. */
