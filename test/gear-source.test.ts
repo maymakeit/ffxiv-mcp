@@ -6,9 +6,9 @@ import type { DatedGear } from "../src/sources/lodestone.js";
 
 const at = (iso: string) => new Date(iso);
 
-function dated(job: string | undefined, asOf: string | undefined, name = "Tudi Fruity"): DatedGear {
+function dated(job: string | undefined, asOf: string | undefined, name = "Tudi Fruity", averageItemLevel?: number): DatedGear {
   return {
-    gear: { lodestoneId: "1", name, world: "Omega", dataCenter: "", ...(job ? { job } : {}), slots: [], gear: [] },
+    gear: { lodestoneId: "1", name, world: "Omega", dataCenter: "", ...(job ? { job } : {}), ...(averageItemLevel !== undefined ? { averageItemLevel } : {}), slots: [], gear: [] },
     ...(asOf ? { asOf: at(asOf) } : {})
   };
 }
@@ -85,27 +85,70 @@ test("when Tomestone answers with another Job, it has no gear for the one asked"
   assert.doesNotMatch(r.message, /install|plugin/i);
 });
 
-test("when both Sources have the Job, the newest wins", async () => {
-  const newerTomestone = await findGear(
-    sources({ lodestone: dated("Warrior", "2026-12-16T12:00:00Z"), tomestone: { Warrior: dated("Warrior", "2026-12-16T12:30:00Z") } }),
+test("when both Sources have the Job, the higher average item level wins", async () => {
+  const higherTomestone = await findGear(
+    sources({
+      lodestone: dated("Warrior", "2026-12-16T12:00:00Z", "Tudi Fruity", 720),
+      tomestone: { Warrior: dated("Warrior", "2026-12-01T00:00:00Z", "Tudi Fruity", 730) }
+    }),
     "1",
     { job: "WAR" }
   );
-  assert.ok(newerTomestone.found);
-  assert.equal(newerTomestone.source, "Tomestone");
-  assert.ok(newerTomestone.notes.some((n) => /Lodestone also has Warrior gear/.test(n)));
+  assert.ok(higherTomestone.found);
+  assert.equal(higherTomestone.source, "Tomestone");
+  assert.ok(higherTomestone.notes.some((n) => /Lodestone also has Warrior gear, average item level 720/.test(n)));
+  assert.ok(higherTomestone.notes.some((n) => /Tomestone's is higher \(730\)/.test(n)));
 
-  const newerLodestone = await findGear(
-    sources({ lodestone: dated("Warrior", "2026-12-16T12:00:00Z"), tomestone: { Warrior: dated("Warrior", "2026-12-01T00:00:00Z") } }),
+  const higherLodestone = await findGear(
+    sources({
+      lodestone: dated("Warrior", "2026-12-01T00:00:00Z", "Tudi Fruity", 730),
+      tomestone: { Warrior: dated("Warrior", "2026-12-16T12:00:00Z", "Tudi Fruity", 720) }
+    }),
     "1",
     { job: "Warrior" }
   );
-  assert.ok(newerLodestone.found);
-  assert.equal(newerLodestone.source, "Lodestone");
+  assert.ok(higherLodestone.found);
+  assert.equal(higherLodestone.source, "Lodestone");
 });
 
-test("Tomestone gear with no update time loses to the Lodestone", async () => {
-  const r = await findGear(sources({ lodestone: dated("Warrior", "2026-12-16T12:00:00Z"), tomestone: { Warrior: dated("Warrior", undefined) } }), "1", { job: "Warrior" });
+test("each Source that has the Job reports its average item level", async () => {
+  const r = await findGear(
+    sources({
+      lodestone: dated("Warrior", "2026-12-16T12:00:00Z", "Tudi Fruity", 720),
+      tomestone: { Warrior: dated("Warrior", "2026-12-10T00:00:00Z", "Tudi Fruity", 730) }
+    }),
+    "1",
+    { job: "Warrior" }
+  );
+  assert.ok(r.found);
+  assert.deepEqual(
+    r.compared.map((c) => [c.source, c.averageItemLevel]),
+    [
+      ["Tomestone", 730],
+      ["Lodestone", 720]
+    ]
+  );
+});
+
+test("on equal average item level, the newest wins", async () => {
+  const r = await findGear(
+    sources({
+      lodestone: dated("Warrior", "2026-12-16T12:00:00Z", "Tudi Fruity", 720),
+      tomestone: { Warrior: dated("Warrior", "2026-12-16T12:30:00Z", "Tudi Fruity", 720) }
+    }),
+    "1",
+    { job: "Warrior" }
+  );
+  assert.ok(r.found);
+  assert.equal(r.source, "Tomestone");
+});
+
+test("gear with no average item level loses to gear that has one", async () => {
+  const r = await findGear(
+    sources({ lodestone: dated("Warrior", "2026-12-01T00:00:00Z", "Tudi Fruity", 700), tomestone: { Warrior: dated("Warrior", "2026-12-16T12:00:00Z") } }),
+    "1",
+    { job: "Warrior" }
+  );
   assert.ok(r.found);
   assert.equal(r.source, "Lodestone");
 });

@@ -71,7 +71,14 @@ export function noGearMarkdown(outcome: Extract<GearOutcome, { found: false }>):
 
 function gearJson(outcome: GearOutcome): Record<string, unknown> {
   if (!outcome.found) return { found: false, job: outcome.job, message: outcome.message, notes: outcome.notes };
-  return { found: true, source: outcome.source, as_of: outcome.asOf?.toISOString() ?? null, notes: outcome.notes, ...outcome.gear };
+  return {
+    found: true,
+    source: outcome.source,
+    as_of: outcome.asOf?.toISOString() ?? null,
+    compared: outcome.compared.map((c) => ({ source: c.source, job: c.job ?? null, as_of: c.asOf?.toISOString() ?? null, average_item_level: c.averageItemLevel ?? null })),
+    notes: outcome.notes,
+    ...outcome.gear
+  };
 }
 
 export function registerCharacterTools(server: McpServer, deps: Deps): void {
@@ -181,7 +188,7 @@ Examples:
       title: "Get a Character's gear for a Job",
       description: `Get a Character's gear for one Job: each slot's Item and item level, melded Materia with their stat and value, glamour and dyes (Lodestone only), plus the Job and average item level.
 
-Gear comes from the Lodestone (only the Job the Character last logged out on) or Tomestone.gg (a Gearset per Job it has seen); when both have the Job, the newest wins. The answer says which Source it came from and when. Without job: the Character's Main Job if one is set, else the most recently updated Gearset. Omit lodestone_id for the caller's Main. If no Source has the Job, it says so.
+Gear comes from the Lodestone (only the Job the Character last logged out on) or Tomestone.gg (a Gearset per Job it has seen); when both have the Job, the higher average item level wins (the newest on a tie). The answer says which Source it came from and when, and each Source's average item level. Without job: the Character's Main Job if one is set, else the most recently updated Gearset. Omit lodestone_id for the caller's Main. If no Source has the Job, it says so.
 Examples:
   - "What am I wearing?" -> (no arguments)
   - "Show my Warrior gear" -> job="Warrior"

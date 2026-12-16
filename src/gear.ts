@@ -1,7 +1,8 @@
 /**
  * Which Source answers a gear request. The Lodestone only has the Job the Character last logged
- * out on; Tomestone keeps a Gearset per Job it has seen. When both have the Job asked for, the
- * newest wins, and the answer always says which Source it came from and when.
+ * out on; Tomestone keeps a Gearset per Job it has seen. When both have the same Job, the higher
+ * average item level wins (the newest on a tie), and the answer always says which Source it came
+ * from and when, and each Source's average item level.
  */
 import { normaliseJob, sameJob } from "./jobs.js";
 import type { DatedGear, EquippedGear } from "./sources/lodestone.js";
@@ -14,8 +15,16 @@ export interface GearSources {
   tomestone?: { profile(lodestoneId: string, job: string | undefined, signal?: AbortSignal): Promise<DatedGear> };
 }
 
+/** One Source's Gearset that was in the running, best first. */
+export interface ComparedGear {
+  source: GearSourceName;
+  job?: string;
+  asOf?: Date;
+  averageItemLevel?: number;
+}
+
 export type GearOutcome =
-  | { found: true; source: GearSourceName; asOf?: Date; gear: EquippedGear; notes: string[] }
+  | { found: true; source: GearSourceName; asOf?: Date; gear: EquippedGear; compared: ComparedGear[]; notes: string[] }
   | { found: false; job: string; message: string; notes: string[] };
 
 const SOURCE_TEXT: Record<GearSourceName, string> = { Lodestone: "the Lodestone", Tomestone: "Tomestone" };
@@ -38,8 +47,14 @@ export async function findGear(sources: GearSources, lodestoneId: string, opts: 
     const found: { source: GearSourceName; dated: DatedGear }[] = [];
     if (lodestone.status === "fulfilled" && (!job || sameJob(lodestone.value.gear.job, job))) found.push({ source: "Lodestone", dated: lodestone.value });
     if (tomestone.status === "fulfilled" && (!job || sameJob(tomestone.value.gear.job, job))) found.push({ source: "Tomestone", dated: tomestone.value });
-    // Newest first; a Source that doesn't say when counts as oldest; on a tie the Lodestone (listed first) stays first.
-    return found.sort((a, b) => (b.dated.asOf?.getTime() ?? -Infinity) - (a.dated.asOf?.getTime() ?? -Infinity));
+    // For the same Job, the higher average item level first; otherwise (and on a tie) the newest first.
+    // A missing value counts as lowest; on a full tie the Lodestone (listed first) stays first.
+    const ilvl = (d: DatedGear) => d.gear.averageItemLevel ?? -Infinity;
+    const time = (d: DatedGear) => d.asOf?.getTime() ?? -Infinity;
+    return found.sort((a, b) => {
+      if (sameJob(a.dated.gear.job, b.dated.gear.job) && ilvl(b.dated) !== ilvl(a.dated)) return ilvl(b.dated) - ilvl(a.dated);
+      return time(b.dated) - time(a.dated);
+    });
   };
   let candidates = pick(wanted);
   if (!opts.job && opts.mainJob) {
@@ -58,11 +73,19 @@ export async function findGear(sources: GearSources, lodestoneId: string, opts: 
   const [winner, other] = candidates;
   if (winner) {
     if (other) {
+      const level = (n: number | undefined) => (n === undefined ? "unknown" : String(n));
+      const byLevel = sameJob(winner.dated.gear.job, other.dated.gear.job) && (winner.dated.gear.averageItemLevel ?? -Infinity) !== (other.dated.gear.averageItemLevel ?? -Infinity);
       notes.push(
-        `${SOURCE_TEXT[other.source][0]!.toUpperCase()}${SOURCE_TEXT[other.source].slice(1)} also has ${other.dated.gear.job ?? "this"} gear, from ${formatWhen(other.dated.asOf)}; ${SOURCE_TEXT[winner.source]}'s is newer.`
+        `${SOURCE_TEXT[other.source][0]!.toUpperCase()}${SOURCE_TEXT[other.source].slice(1)} also has ${other.dated.gear.job ?? "this"} gear, average item level ${level(other.dated.gear.averageItemLevel)}, from ${formatWhen(other.dated.asOf)}; ${SOURCE_TEXT[winner.source]}'s is ${byLevel ? `higher (${level(winner.dated.gear.averageItemLevel)})` : "newer"}.`
       );
     }
-    return { found: true, source: winner.source, ...(winner.dated.asOf ? { asOf: winner.dated.asOf } : {}), gear: winner.dated.gear, notes };
+    const compared = candidates.map(({ source, dated: d }) => ({
+      source,
+      ...(d.gear.job ? { job: d.gear.job } : {}),
+      ...(d.asOf ? { asOf: d.asOf } : {}),
+      ...(d.gear.averageItemLevel !== undefined ? { averageItemLevel: d.gear.averageItemLevel } : {})
+    }));
+    return { found: true, source: winner.source, ...(winner.dated.asOf ? { asOf: winner.dated.asOf } : {}), gear: winner.dated.gear, compared, notes };
   }
 
   // Nothing to show. With no Source answering at all, that is an error, not "no data".
