@@ -186,13 +186,36 @@ test("an asked Job beats the Main Job", async () => {
   assert.equal(r.source, "Lodestone");
 });
 
-test("with no Job and no Main Job, the most recently updated Gearset wins", async () => {
+test("with no Job and no Main Job and no item levels, the most recently updated Gearset wins", async () => {
   const s = sources({ lodestone: dated("Warrior", "2026-12-16T12:00:00Z"), tomestone: { Pictomancer: dated("Pictomancer", "2026-12-16T13:00:00Z") } });
   const r = await findGear(s, "1", {});
   assert.deepEqual(s.asked, [undefined]);
   assert.ok(r.found);
   assert.equal(r.source, "Tomestone");
   assert.equal(r.gear.job, "Pictomancer");
+});
+
+test("with no Job and no Main Job, the higher average item level wins across Jobs", async () => {
+  const s = sources({
+    lodestone: dated("Warrior", "2026-12-16T12:00:00Z", "Tudi Fruity", 730),
+    tomestone: { Pictomancer: dated("Pictomancer", "2026-12-16T13:00:00Z", "Tudi Fruity", 710) }
+  });
+  const r = await findGear(s, "1", {});
+  assert.ok(r.found);
+  assert.equal(r.source, "Lodestone");
+  assert.equal(r.gear.job, "Warrior");
+  assert.ok(r.notes.some((n) => /Tomestone also has Pictomancer gear, average item level 710.*the Lodestone's is higher \(730\)/.test(n)));
+});
+
+test("when no Source has the Main Job, the Gearset with the higher average item level is shown", async () => {
+  const r = await findGear(
+    sources({ lodestone: dated("Warrior", "2026-12-16T12:00:00Z", "Tudi Fruity", 730), tomestone: { Dancer: dated("Dancer", "2026-12-16T13:00:00Z", "Tudi Fruity", 700) } }),
+    "1",
+    { mainJob: "Pictomancer" }
+  );
+  assert.ok(r.found);
+  assert.equal(r.gear.job, "Warrior");
+  assert.ok(r.notes.some((n) => /highest average item level/.test(n)));
 });
 
 test("a Tomestone failure falls back to the Lodestone, with a note", async () => {

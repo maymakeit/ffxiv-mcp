@@ -1,6 +1,6 @@
 /**
  * Which Source answers a gear request. The Lodestone only has the Job the Character last logged
- * out on; Tomestone keeps a Gearset per Job it has seen. When both have the same Job, the higher
+ * out on; Tomestone keeps a Gearset per Job it has seen. When both are in the running, the higher
  * average item level wins (the newest on a tie), and the answer always says which Source it came
  * from and when, and each Source's average item level.
  */
@@ -33,7 +33,7 @@ const reason = (r: PromiseSettledResult<unknown>) => (r.status === "rejected" ? 
 
 /**
  * The gear for `job` (as asked, in any spelling), else the Character's Main Job, else whichever
- * Gearset was updated most recently.
+ * Gearset has the highest average item level.
  */
 export async function findGear(sources: GearSources, lodestoneId: string, opts: { job?: string; mainJob?: string }, signal?: AbortSignal): Promise<GearOutcome> {
   const wanted = opts.job ? normaliseJob(opts.job) : opts.mainJob;
@@ -47,12 +47,12 @@ export async function findGear(sources: GearSources, lodestoneId: string, opts: 
     const found: { source: GearSourceName; dated: DatedGear }[] = [];
     if (lodestone.status === "fulfilled" && (!job || sameJob(lodestone.value.gear.job, job))) found.push({ source: "Lodestone", dated: lodestone.value });
     if (tomestone.status === "fulfilled" && (!job || sameJob(tomestone.value.gear.job, job))) found.push({ source: "Tomestone", dated: tomestone.value });
-    // For the same Job, the higher average item level first; otherwise (and on a tie) the newest first.
-    // A missing value counts as lowest; on a full tie the Lodestone (listed first) stays first.
+    // The higher average item level first, then the newest. A missing value counts as lowest;
+    // on a full tie the Lodestone (listed first) stays first.
     const ilvl = (d: DatedGear) => d.gear.averageItemLevel ?? -Infinity;
     const time = (d: DatedGear) => d.asOf?.getTime() ?? -Infinity;
     return found.sort((a, b) => {
-      if (sameJob(a.dated.gear.job, b.dated.gear.job) && ilvl(b.dated) !== ilvl(a.dated)) return ilvl(b.dated) - ilvl(a.dated);
+      if (ilvl(b.dated) !== ilvl(a.dated)) return ilvl(b.dated) - ilvl(a.dated);
       return time(b.dated) - time(a.dated);
     });
   };
@@ -60,10 +60,10 @@ export async function findGear(sources: GearSources, lodestoneId: string, opts: 
   if (!opts.job && opts.mainJob) {
     if (candidates.length) notes.push(`No Job was asked for, so this is the Character's Main Job, ${opts.mainJob}.`);
     else {
-      // The Main Job is only a default: show the latest Gearset rather than nothing. Tomestone has
+      // The Main Job is only a default: show the best Gearset rather than nothing. Tomestone has
       // already answered with its latest when it had no Main Job data, so no second call is needed.
       candidates = pick(undefined);
-      if (candidates.length) notes.push(`No Source has gear for the Main Job, ${opts.mainJob}, so this is the most recently updated Gearset instead.`);
+      if (candidates.length) notes.push(`No Source has gear for the Main Job, ${opts.mainJob}, so this is the Gearset with the highest average item level instead.`);
     }
   }
 
@@ -74,7 +74,7 @@ export async function findGear(sources: GearSources, lodestoneId: string, opts: 
   if (winner) {
     if (other) {
       const level = (n: number | undefined) => (n === undefined ? "unknown" : String(n));
-      const byLevel = sameJob(winner.dated.gear.job, other.dated.gear.job) && (winner.dated.gear.averageItemLevel ?? -Infinity) !== (other.dated.gear.averageItemLevel ?? -Infinity);
+      const byLevel = (winner.dated.gear.averageItemLevel ?? -Infinity) !== (other.dated.gear.averageItemLevel ?? -Infinity);
       notes.push(
         `${SOURCE_TEXT[other.source][0]!.toUpperCase()}${SOURCE_TEXT[other.source].slice(1)} also has ${other.dated.gear.job ?? "this"} gear, average item level ${level(other.dated.gear.averageItemLevel)}, from ${formatWhen(other.dated.asOf)}; ${SOURCE_TEXT[winner.source]}'s is ${byLevel ? `higher (${level(winner.dated.gear.averageItemLevel)})` : "newer"}.`
       );

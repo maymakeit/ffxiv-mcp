@@ -188,7 +188,7 @@ Examples:
       title: "Get a Character's gear for a Job",
       description: `Get a Character's gear for one Job: each slot's Item and item level, melded Materia with their stat and value, glamour and dyes (Lodestone only), plus the Job and average item level.
 
-Gear comes from the Lodestone (only the Job the Character last logged out on) or Tomestone.gg (a Gearset per Job it has seen); when both have the Job, the higher average item level wins (the newest on a tie). The answer says which Source it came from and when, and each Source's average item level. Without job: the Character's Main Job if one is set, else the most recently updated Gearset. Omit lodestone_id for the caller's Main. If no Source has the Job, it says so.
+Gear comes from the Lodestone (only the Job the Character last logged out on) or Tomestone.gg (a Gearset per Job it has seen); when both have it, the higher average item level wins (the newest on a tie). The answer says which Source it came from and when, and each Source's average item level. Without job: the Character's Main Job if one is set, else the Gearset with the highest average item level. Omit lodestone_id for the caller's Main. If no Source has the Job, it says so.
 Examples:
   - "What am I wearing?" -> (no arguments)
   - "Show my Warrior gear" -> job="Warrior"
@@ -201,7 +201,7 @@ Examples:
           .max(30)
           .regex(/^[\p{L} '-]+$/u, "a Job name such as 'Warrior' or abbreviation such as 'WAR'")
           .optional()
-          .describe("Job, by English name ('Dark Knight') or abbreviation ('DRK'). Omit for the Main Job, or the latest Gearset."),
+          .describe("Job, by English name ('Dark Knight') or abbreviation ('DRK'). Omit for the Main Job, or the Gearset with the highest average item level."),
         response_format: formatInput
       })
     },

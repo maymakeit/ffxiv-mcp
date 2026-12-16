@@ -19,7 +19,7 @@ The words used here (Character, Main, Collection, Collectible, World…) are def
 | `ffxiv_character_find` | Find a Character's Lodestone ID by name and World |
 | `ffxiv_character_get_summary` | See a Character's completion for every Collection |
 | `ffxiv_character_list_collectibles` | List what a Character owns or is missing in one Collection, with how to obtain it |
-| `ffxiv_character_get_gear` | See a Character's gear for a Job (optional `job`; default the Main Job, else the latest Gearset): item levels, Materia (with stat and value), glamour, Job and average item level, and which Source it came from and when |
+| `ffxiv_character_get_gear` | See a Character's gear for a Job (optional `job`; default the Main Job, else the Gearset with the highest average item level): item levels, Materia (with stat and value), glamour, Job and average item level, and which Source it came from and when |
 | `ffxiv_collection_search` | Search a Collection by name, patch or raw filters |
 | `ffxiv_collection_get_collectible` | Get every detail of one Collectible |
 | `ffxiv_data_search` | Search game data sheets with XIVAPI's query syntax |
