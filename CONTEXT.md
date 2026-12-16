@@ -25,6 +25,10 @@ _Avoid_: Primary, default character
 **Verified Character**:
 A Character that XIVAuth has confirmed belongs to the signed-in user. Unverified Characters are never trusted.
 
+**Main Job**:
+The Job a Character is usually played on, used when a gear request names no Job. Not every Character has one.
+_Avoid_: Main (that is the Character)
+
 **Alt**:
 Any of the Owner's other Characters, used only when named.
 
@@ -82,5 +86,5 @@ A group of Data Centers, such as Europe.
 ### Sources
 
 **Source**:
-An external service the server reads from: FFXIV Collect, XIVAPI, Universalis or the Lodestone.
+An external service the server reads from: FFXIV Collect, XIVAPI, Universalis, Tomestone or the Lodestone.
 _Avoid_: Provider, backend
