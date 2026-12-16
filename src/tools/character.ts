@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { COLLECTION_NAMES, type Collectible } from "../sources/ffxivcollect.js";
-import type { EquippedGear } from "../sources/lodestone.js";
+import type { EquippedGear, Materia } from "../sources/lodestone.js";
 import {
   formatInput,
   json,
@@ -32,6 +32,11 @@ export function collectibleLine(c: Collectible): string {
   return `- ${bits.join(" · ")}`;
 }
 
+function materiaText(m: Materia): string {
+  if (!m.stat) return m.name;
+  return `${m.name} (${m.stat}${m.value !== undefined ? ` +${m.value}` : ""})`;
+}
+
 export function gearMarkdown(g: EquippedGear): string {
   const lines = [
     `# ${g.name} — ${g.world}${g.dataCenter ? ` [${g.dataCenter}]` : ""}`,
@@ -44,7 +49,7 @@ export function gearMarkdown(g: EquippedGear): string {
   ];
   for (const p of g.gear) {
     const glamour = p.glamour ? `${p.glamour}${p.dyes.length ? ` (${p.dyes.join(", ")})` : ""}` : p.dyes.length ? `dyed ${p.dyes.join(", ")}` : "";
-    lines.push(`| ${p.slotName} | ${p.name} | ${p.itemLevel ?? ""} | ${p.materia.join(", ")} | ${glamour} |`);
+    lines.push(`| ${p.slotName} | ${p.name} | ${p.itemLevel ?? ""} | ${p.materia.map(materiaText).join(", ")} | ${glamour} |`);
   }
   if (!g.gear.length) lines.push("| — | Nothing equipped | | | |");
   lines.push("", "From the Lodestone, which updates when the Character logs out or changes gear in game; it can lag behind. Average item level is calculated the game's way.");
@@ -156,7 +161,7 @@ Examples:
     "ffxiv_character_get_gear",
     {
       title: "Get a Character's equipped gear",
-      description: `Get the gear a Character is wearing right now, from their Lodestone page: each slot's Item and item level, melded materia, glamour and dyes, plus the active job and average item level.
+      description: `Get the gear a Character is wearing right now, from their Lodestone page: each slot's Item and item level, melded Materia with their stat and value, glamour and dyes, plus the active job and average item level.
 
 Omit lodestone_id for the caller's Main. Shows only what is equipped on the job the Character last logged out on; it cannot compare against best-in-slot sets.
 Examples:

@@ -56,6 +56,15 @@ export interface CharacterPage {
   slots: number[];
 }
 
+/** A Materia melded into an Item, such as Heavens' Eye Materia XII: Direct Hit Rate +54. */
+export interface Materia {
+  name: string;
+  /** The stat it raises, such as "Direct Hit Rate"; missing when the tooltip has no stat line. */
+  stat?: string;
+  /** How much it raises the stat; missing when the stat line has no "+N". */
+  value?: number;
+}
+
 export interface GearPiece {
   name: string;
   category: string;
@@ -63,7 +72,7 @@ export interface GearPiece {
   /** The Item it is glamoured to look like, if any. */
   glamour?: string;
   dyes: string[];
-  materia: string[];
+  materia: Materia[];
 }
 
 export interface EquippedGear extends CharacterPage {
@@ -108,9 +117,16 @@ export function parseGearTooltip(html: string): GearPiece {
     .get()
     .filter((d) => d && d !== "Undyed");
   const materia = $(".db-tooltip__materia__txt")
-    .map((_, el) => clean($(el).clone().children("span").remove().end().text()))
+    .map((_, el): Materia | undefined => {
+      const name = clean($(el).clone().children("span").remove().end().text());
+      if (!name) return undefined;
+      const statLine = clean($(el).find(".db-tooltip__materia__txt--base").first().text()); // "Direct Hit Rate +54"
+      if (!statLine) return { name };
+      const m = /^(.+?)\s*\+(\d+)$/.exec(statLine);
+      return m ? { name, stat: m[1]!, value: Number(m[2]) } : { name, stat: statLine };
+    })
     .get()
-    .filter(Boolean);
+    .filter((x): x is Materia => x !== undefined);
   return {
     name,
     category: clean($(".db-tooltip__item__category").first().text()),

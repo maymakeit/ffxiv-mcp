@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { gearMarkdown } from "../src/tools/character.js";
 import { averageItemLevel, jobOf, parseCharacterPage, parseGearTooltip } from "../src/sources/lodestone.js";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
@@ -30,10 +31,56 @@ test("parseGearTooltip reads item, item level, glamour and dyes", () => {
   });
 });
 
-test("parseGearTooltip reads melded materia without their stat lines", () => {
+test("parseGearTooltip reads each melded Materia's name, stat and value", () => {
   const piece = parseGearTooltip(fixture("lodestone-tooltip-materia.html"));
   assert.equal(piece.itemLevel, 790);
-  assert.deepEqual(piece.materia, ["Heavens' Eye Materia XII", "Savage Might Materia XII"]);
+  assert.deepEqual(piece.materia, [
+    { name: "Heavens' Eye Materia XII", stat: "Direct Hit Rate", value: 54 },
+    { name: "Savage Might Materia XII", stat: "Determination", value: 54 }
+  ]);
+});
+
+const tooltipWithMateria = (sockets: string) =>
+  `<h2 class="db-tooltip__item__name">Test Item</h2><ul class="db-tooltip__materia">${sockets}</ul>`;
+
+test("parseGearTooltip keeps a Materia's name when it has no stat line", () => {
+  const piece = parseGearTooltip(
+    tooltipWithMateria(`<li class="clearfix db-tooltip__materia__normal"><div class="socket materia12"></div><div class="db-tooltip__materia__txt">Heavens&#39; Eye Materia XII</div></li>`)
+  );
+  assert.deepEqual(piece.materia, [{ name: "Heavens' Eye Materia XII" }]);
+});
+
+test("parseGearTooltip keeps an unreadable stat line as the stat, without a value", () => {
+  const piece = parseGearTooltip(
+    tooltipWithMateria(`<li class="clearfix"><div class="db-tooltip__materia__txt">Odd Materia<br><span class="db-tooltip__materia__txt--base">Something new</span></div></li>`)
+  );
+  assert.deepEqual(piece.materia, [{ name: "Odd Materia", stat: "Something new" }]);
+});
+
+test("parseGearTooltip skips empty sockets", () => {
+  const empty = `<li class="clearfix db-tooltip__materia__normal"><div class="socket">&nbsp;</div></li>`;
+  assert.deepEqual(parseGearTooltip(tooltipWithMateria(empty + empty)).materia, []);
+});
+
+test("the gear table shows each Materia with its stat and value", () => {
+  const md = gearMarkdown({
+    lodestoneId: "1",
+    name: "Tudi Fruity",
+    world: "Omega",
+    dataCenter: "Chaos",
+    slots: [3],
+    gear: [{ slot: 3, slotName: "Body", ...parseGearTooltip(fixture("lodestone-tooltip-materia.html")) }]
+  });
+  assert.match(md, /\| Heavens' Eye Materia XII \(Direct Hit Rate \+54\), Savage Might Materia XII \(Determination \+54\) \|/);
+  const bare = gearMarkdown({
+    lodestoneId: "1",
+    name: "Tudi Fruity",
+    world: "Omega",
+    dataCenter: "",
+    slots: [3],
+    gear: [{ slot: 3, slotName: "Body", name: "Test Item", category: "Body", dyes: [], materia: [{ name: "Odd Materia" }] }]
+  });
+  assert.match(bare, /\| Odd Materia \|/);
 });
 
 test("the soul crystal names the job, else the weapon names the class", () => {
