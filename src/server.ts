@@ -5,6 +5,7 @@ import type { Identity } from "./identity.js";
 import { RateLimiter } from "./ratelimit.js";
 import { FfxivCollect } from "./sources/ffxivcollect.js";
 import { Lodestone } from "./sources/lodestone.js";
+import { Tomestone } from "./sources/tomestone.js";
 import { Universalis } from "./sources/universalis.js";
 import { Xivapi } from "./sources/xivapi.js";
 import { registerCharacterTools } from "./tools/character.js";
@@ -24,7 +25,8 @@ export function createSources(config: Config) {
     collect: new FfxivCollect(config.userAgent),
     xivapi: new Xivapi(config.userAgent),
     universalis: new Universalis(config.userAgent),
-    lodestone: new Lodestone(config.userAgent)
+    lodestone: new Lodestone(config.userAgent),
+    tomestone: config.tomestoneToken ? new Tomestone({ token: config.tomestoneToken, userAgent: config.userAgent }) : undefined
   };
 }
 
@@ -35,7 +37,7 @@ export function createServer(config: Config, sources: ReturnType<typeof createSo
       instructions:
         "Final Fantasy XIV data. 'My'/'I' means the caller's Main Character unless a lodestone_id is given. " +
         "Find Lodestone IDs with ffxiv_character_find. Collection data comes from FFXIV Collect, game data from XIVAPI, " +
-        "market prices from Universalis. Everything is read-only."
+        "market prices from Universalis, gear from the Lodestone and Tomestone.gg. Everything is read-only."
     }
   );
   const deps: Deps = { config, identity, ...sources };

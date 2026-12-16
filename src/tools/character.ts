@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { COLLECTION_NAMES, type Collectible } from "../sources/ffxivcollect.js";
+import { findGear, formatWhen, type GearOutcome, type GearSourceName } from "../gear.js";
 import type { EquippedGear, Materia } from "../sources/lodestone.js";
 import {
   formatInput,
@@ -37,12 +38,20 @@ function materiaText(m: Materia): string {
   return `${m.name} (${m.stat}${m.value !== undefined ? ` +${m.value}` : ""})`;
 }
 
-export function gearMarkdown(g: EquippedGear): string {
+const SOURCE_LINE: Record<GearSourceName, (when: string) => string> = {
+  Lodestone: (when) =>
+    `Source: the Lodestone, read ${when}. It shows the Job the Character last logged out on, and updates when they log out or change gear in game, so it can lag behind.`,
+  Tomestone: (when) => `Source: Tomestone.gg, last updated ${when}. Tomestone keeps the last Gearset it saw for each Job, so it can be out of date.`
+};
+
+export function gearMarkdown(g: EquippedGear, from: { source: GearSourceName; asOf?: Date; notes: string[] }, now: number = Date.now()): string {
   const lines = [
-    `# ${g.name} — ${g.world}${g.dataCenter ? ` [${g.dataCenter}]` : ""}`,
+    `# ${g.name}${g.world ? ` — ${g.world}` : ""}${g.dataCenter ? ` [${g.dataCenter}]` : ""}`,
     [g.job ? `${g.job}${g.level ? ` Lv. ${g.level}` : ""}` : g.level ? `Level ${g.level}` : "", g.averageItemLevel !== undefined ? `average item level ${g.averageItemLevel}` : "", `Lodestone ID ${g.lodestoneId}`]
       .filter(Boolean)
       .join(" · "),
+    SOURCE_LINE[from.source](formatWhen(from.asOf, now)),
+    ...from.notes,
     "",
     "| Slot | Item | iLvl | Materia | Glamour |",
     "|---|---|---|---|---|"
@@ -52,8 +61,17 @@ export function gearMarkdown(g: EquippedGear): string {
     lines.push(`| ${p.slotName} | ${p.name} | ${p.itemLevel ?? ""} | ${p.materia.map(materiaText).join(", ")} | ${glamour} |`);
   }
   if (!g.gear.length) lines.push("| — | Nothing equipped | | | |");
-  lines.push("", "From the Lodestone, which updates when the Character logs out or changes gear in game; it can lag behind. Average item level is calculated the game's way.");
+  lines.push("", "Average item level is calculated the game's way.");
   return lines.join("\n");
+}
+
+export function noGearMarkdown(outcome: Extract<GearOutcome, { found: false }>): string {
+  return [outcome.message, ...outcome.notes].join("\n");
+}
+
+function gearJson(outcome: GearOutcome): Record<string, unknown> {
+  if (!outcome.found) return { found: false, job: outcome.job, message: outcome.message, notes: outcome.notes };
+  return { found: true, source: outcome.source, as_of: outcome.asOf?.toISOString() ?? null, notes: outcome.notes, ...outcome.gear };
 }
 
 export function registerCharacterTools(server: McpServer, deps: Deps): void {
@@ -160,19 +178,32 @@ Examples:
     deps,
     "ffxiv_character_get_gear",
     {
-      title: "Get a Character's equipped gear",
-      description: `Get the gear a Character is wearing right now, from their Lodestone page: each slot's Item and item level, melded Materia with their stat and value, glamour and dyes, plus the active job and average item level.
+      title: "Get a Character's gear for a Job",
+      description: `Get a Character's gear for one Job: each slot's Item and item level, melded Materia with their stat and value, glamour and dyes (Lodestone only), plus the Job and average item level.
 
-Omit lodestone_id for the caller's Main. Shows only what is equipped on the job the Character last logged out on; it cannot compare against best-in-slot sets.
+Gear comes from the Lodestone (only the Job the Character last logged out on) or Tomestone.gg (a Gearset per Job it has seen); when both have the Job, the newest wins. The answer says which Source it came from and when. Without job: the Character's Main Job if one is set, else the most recently updated Gearset. Omit lodestone_id for the caller's Main. If no Source has the Job, it says so.
 Examples:
   - "What am I wearing?" -> (no arguments)
+  - "Show my Warrior gear" -> job="Warrior"
   - "What's my alt's gear?" -> lodestone_id="12345678"`,
-      inputSchema: z.strictObject({ lodestone_id: lodestoneIdInput, response_format: formatInput })
+      inputSchema: z.strictObject({
+        lodestone_id: lodestoneIdInput,
+        job: z
+          .string()
+          .min(3)
+          .max(30)
+          .regex(/^[\p{L} '-]+$/u, "a Job name such as 'Warrior' or abbreviation such as 'WAR'")
+          .optional()
+          .describe("Job, by English name ('Dark Knight') or abbreviation ('DRK'). Omit for the Main Job, or the latest Gearset."),
+        response_format: formatInput
+      })
     },
-    async ({ lodestone_id, response_format }, ctx) => {
+    async ({ lodestone_id, job, response_format }, ctx) => {
       const id = resolveCharacter(deps, lodestone_id);
-      const gear = await deps.lodestone.equippedGear(id, ctx.mcpReq.signal);
-      return response_format === "json" ? json(gear as unknown as Record<string, unknown>) : text(gearMarkdown(gear));
+      const mainJob = deps.config.ownerMainJobs[id];
+      const outcome = await findGear(deps, id, { ...(job ? { job } : {}), ...(mainJob ? { mainJob } : {}) }, ctx.mcpReq.signal);
+      if (response_format === "json") return json(gearJson(outcome));
+      return text(outcome.found ? gearMarkdown(outcome.gear, outcome) : noGearMarkdown(outcome));
     }
   );
 }

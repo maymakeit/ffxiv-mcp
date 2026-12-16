@@ -6,6 +6,7 @@ import type { Identity } from "../identity.js";
 import type { RateLimiter } from "../ratelimit.js";
 import type { FfxivCollect } from "../sources/ffxivcollect.js";
 import type { Lodestone } from "../sources/lodestone.js";
+import type { Tomestone } from "../sources/tomestone.js";
 import type { Universalis } from "../sources/universalis.js";
 import type { Xivapi } from "../sources/xivapi.js";
 
@@ -19,6 +20,8 @@ export interface Deps {
   xivapi: Xivapi;
   universalis: Universalis;
   lodestone: Lodestone;
+  /** Present when the Owner's Tomestone token is configured. */
+  tomestone?: Tomestone;
 }
 
 export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;

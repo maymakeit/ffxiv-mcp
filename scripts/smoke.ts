@@ -2,13 +2,14 @@
  * Self-check against the LIVE sources: starts the built server over stdio, calls every tool,
  * exits non-zero on any failure. Run with: npm run build && npm run smoke
  * Needs internet access to ffxivcollect.com, v2.xivapi.com, universalis.app and the Lodestone.
+ * With TOMESTONE_API_TOKEN set it also checks per-Job gear from tomestone.gg; without it that check is skipped.
  */
 import { strict as assert } from "node:assert";
 import { Client } from "@modelcontextprotocol/client";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 // Pass proxy settings through, so the smoke test also runs behind an HTTPS proxy (NODE_USE_ENV_PROXY=1).
-const passThrough = ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "NODE_USE_ENV_PROXY", "NODE_EXTRA_CA_CERTS"];
+const passThrough = ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "NODE_USE_ENV_PROXY", "NODE_EXTRA_CA_CERTS", "TOMESTONE_API_TOKEN"];
 const proxyEnv = Object.fromEntries(passThrough.flatMap((k) => (process.env[k] ? [[k, process.env[k]!]] : [])));
 
 const client = new Client({ name: "smoke-test", version: "1.0.0" });
@@ -45,6 +46,19 @@ const json = await call("ffxiv_market_get_history", { items: [5333], scope: "Lig
 assert.ok(json.structuredContent, "json mode returns structuredContent");
 const gear = await call("ffxiv_character_get_gear", { lodestone_id: "41311566" }); // the Owner's Main
 assert.match(gear.body, /average item level \d+/);
+assert.match(gear.body, /^Source: (the Lodestone|Tomestone\.gg), (read|last updated) \d{4}-\d\d-\d\d \d\d:\d\d UTC/m);
+if (process.env.TOMESTONE_API_TOKEN) {
+  // The Owner's Main has Pictomancer gear on Tomestone (docs/research/per-job-gear-and-materia.md).
+  const tome = await call("ffxiv_character_get_gear", { lodestone_id: "41311566", job: "PCT", response_format: "json" });
+  const data = tome.structuredContent as { found: boolean; source?: string; job?: string; as_of?: string | null };
+  assert.equal(data.found, true, "Tomestone has Pictomancer gear for the Owner's Main");
+  assert.equal(data.job, "Pictomancer");
+  assert.ok(data.as_of, "the answer says when");
+  const missing = await call("ffxiv_character_get_gear", { lodestone_id: "41311566", job: "Not A Job" });
+  assert.match(missing.body, /No gear data for Not A Job/);
+} else {
+  console.error("\n### Tomestone check skipped: TOMESTONE_API_TOKEN is not set");
+}
 const recipe = await call("ffxiv_data_get_recipes", { item: 5333, scope: "Light" });
 assert.match(recipe.body, /Moko Grass/);
 assert.match(recipe.body, /Total on Light/);

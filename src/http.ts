@@ -11,7 +11,7 @@ export class SourceError extends Error {
   }
 }
 
-const cache = new LRUCache<string, { body: unknown }>({
+const cache = new LRUCache<string, { body: unknown; fetchedAt: number }>({
   max: 2000,
   maxSize: 50 * 1024 * 1024,
   sizeCalculation: (v) => Math.max(1, JSON.stringify(v.body)?.length ?? 1)
@@ -28,7 +28,7 @@ export interface FetchOptions {
   describeError?: (status: number, body: unknown) => string | undefined;
 }
 
-function defaultMessage(source: string, status: number): string {
+export function defaultMessage(source: string, status: number): string {
   switch (status) {
     case 404:
       return `${source}: not found. Check the ID or name.`;
@@ -42,9 +42,14 @@ function defaultMessage(source: string, status: number): string {
 }
 
 export async function fetchSource<T>(url: URL | string, opts: FetchOptions): Promise<T> {
+  return (await fetchSourceDated<T>(url, opts)).body;
+}
+
+/** fetchSource, plus when the answer was read from the Source (earlier than now if it came from the cache). */
+export async function fetchSourceDated<T>(url: URL | string, opts: FetchOptions): Promise<{ body: T; fetchedAt: Date }> {
   const key = `${opts.as ?? "json"} ${url.toString()}`;
   const hit = cache.get(key);
-  if (hit) return hit.body as T;
+  if (hit) return { body: hit.body as T, fetchedAt: new Date(hit.fetchedAt) };
 
   const signals = [AbortSignal.timeout(20_000)];
   if (opts.signal) signals.push(opts.signal);
@@ -74,8 +79,9 @@ export async function fetchSource<T>(url: URL | string, opts: FetchOptions): Pro
     const message = opts.describeError?.(response.status, body) ?? defaultMessage(opts.source, response.status);
     throw new SourceError(opts.source, response.status, message);
   }
-  cache.set(key, { body }, { ttl: opts.ttlMs });
-  return body as T;
+  const fetchedAt = Date.now();
+  cache.set(key, { body, fetchedAt }, { ttl: opts.ttlMs });
+  return { body: body as T, fetchedAt: new Date(fetchedAt) };
 }
 
 export const MINUTE = 60_000;

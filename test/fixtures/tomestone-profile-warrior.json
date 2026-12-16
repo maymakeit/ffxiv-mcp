@@ -1,0 +1,41 @@
+{
+  "id": 1,
+  "name": "Tudi Fruity",
+  "world": "Omega",
+  "avatarUrl": "https://img2.finalfantasyxiv.com/f/0000_96x96.jpg",
+  "profile": {
+    "currentJob": { "id": 21, "name": "Warrior", "level": 100 },
+    "lastUpdated": 1797300000,
+    "currentGearSetAndAttributes": {
+      "gearSet": {
+        "gear": [
+          {
+            "item": { "id": 49658, "name": "Archeo Kingdom Battleaxe", "itemLevel": 790, "icon": null, "categoryName": "Marauder's Arm", "categoryId": 3 },
+            "materia": [
+              { "item": { "id": 41772, "name": "Savage Aim Materia XII" }, "attributeText": "CRIT+54", "overmeld": false },
+              { "item": { "id": 41768, "name": "Savage Might Materia XII" }, "attributeText": "DET+54", "overmeld": false }
+            ]
+          },
+          {
+            "item": { "id": 49680, "name": "Archeo Kingdom Helm of Fending", "itemLevel": 790, "icon": null, "categoryName": "Head", "categoryId": 34 },
+            "materia": [{ "item": { "id": 41764, "name": "Heavens' Eye Materia XII" }, "attributeText": "DH+54", "overmeld": false }]
+          },
+          { "item": { "id": 49604, "name": "Archeo Kingdom Mail of Fending", "itemLevel": 790, "icon": null, "categoryName": "Body", "categoryId": 35 }, "materia": [] },
+          { "item": { "id": 49682, "name": "Archeo Kingdom Gauntlets of Fending", "itemLevel": 790, "icon": null, "categoryName": "Hands", "categoryId": 37 }, "materia": [] },
+          { "item": { "id": 49683, "name": "Archeo Kingdom Trousers of Fending", "itemLevel": 790, "icon": null, "categoryName": "Legs", "categoryId": 36 }, "materia": [] },
+          { "item": { "id": 49607, "name": "Archeo Kingdom Sabatons of Fending", "itemLevel": 790, "icon": null, "categoryName": "Feet", "categoryId": 38 }, "materia": [] },
+          {
+            "item": { "id": 49715, "name": "Archeo Kingdom Earring of Fending", "itemLevel": 780, "icon": null, "categoryName": "Earrings", "categoryId": 41 },
+            "materia": [{ "item": { "id": 41999, "name": "Odd Materia" }, "attributeText": "Something new", "overmeld": true }]
+          },
+          { "item": { "id": 49643, "name": "Archeo Kingdom Necklace of Fending", "itemLevel": 780, "icon": null, "categoryName": "Necklace", "categoryId": 40 }, "materia": [] },
+          { "item": { "id": 49648, "name": "Archeo Kingdom Bracelet of Fending", "itemLevel": 780, "icon": null, "categoryName": "Bracelets", "categoryId": 42 }, "materia": [] },
+          { "item": { "id": 49730, "name": "Archeo Kingdom Ring of Fending", "itemLevel": 780, "icon": null, "categoryName": "Ring", "categoryId": 43 }, "materia": [] },
+          { "item": { "id": 49653, "name": "Ascension Ring of Fending", "itemLevel": 780, "icon": null, "categoryName": "Ring", "categoryId": 43 }, "materia": [] },
+          { "item": { "id": 4675, "name": "Soul of the Warrior", "itemLevel": 30, "icon": null, "categoryName": "Soul Crystal", "categoryId": 62 } }
+        ]
+      }
+    },
+    "gearSets": []
+  }
+}

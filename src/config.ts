@@ -1,4 +1,5 @@
 /** Runtime configuration, read once from environment variables. */
+import { knownJob } from "./jobs.js";
 
 export type Language = "en" | "de" | "fr" | "ja";
 export const LANGUAGES = ["en", "de", "fr", "ja"] as const;
@@ -16,6 +17,10 @@ export interface Config {
   xivauth?: XivAuthConfig;
   /** The Owner's Characters by Lodestone ID; the first one is the Main. */
   ownerLodestoneIds: string[];
+  /** Main Job per Owner Character (Lodestone ID → English Job name); used when a gear request names no Job. */
+  ownerMainJobs: Record<string, string>;
+  /** The Owner's Tomestone.gg API token, for per-Job gear. Without it, gear comes from the Lodestone only. */
+  tomestoneToken?: string;
   defaultLanguage: Language;
   guestCallsPerMinute: number;
   userAgent: string;
@@ -61,6 +66,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!/^\d+$/.test(id)) throw new Error(`OWNER_LODESTONE_IDS must be numeric Lodestone IDs, got "${id}"`);
   }
 
+  const ownerMainJobs: Record<string, string> = {};
+  for (const entry of list(env.OWNER_MAIN_JOBS)) {
+    const m = /^(\d+)\s*:\s*(.+)$/.exec(entry);
+    if (!m) throw new Error(`OWNER_MAIN_JOBS entries must look like <Lodestone ID>:<Job>, e.g. 41311566:Pictomancer; got "${entry}"`);
+    const [, id, jobText] = m as unknown as [string, string, string];
+    if (!ownerLodestoneIds.includes(id)) throw new Error(`OWNER_MAIN_JOBS names Lodestone ID ${id}, which is not in OWNER_LODESTONE_IDS.`);
+    const job = knownJob(jobText);
+    if (!job) throw new Error(`OWNER_MAIN_JOBS: "${jobText}" is not a Job (use its English name, such as Pictomancer, or abbreviation, such as PCT).`);
+    ownerMainJobs[id] = job;
+  }
+  const tomestoneToken = env.TOMESTONE_API_TOKEN?.trim() || undefined;
+
   const lang = (env.DEFAULT_LANGUAGE ?? "en") as Language;
   if (!LANGUAGES.includes(lang)) throw new Error(`DEFAULT_LANGUAGE must be one of ${LANGUAGES.join(", ")}`);
 
@@ -73,6 +90,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     authMode,
     ...(authMode === "xivauth" ? { xivauth: loadXivAuth(env) } : {}),
     ownerLodestoneIds,
+    ownerMainJobs,
+    ...(tomestoneToken ? { tomestoneToken } : {}),
     defaultLanguage: lang,
     guestCallsPerMinute: Number(env.GUEST_CALLS_PER_MINUTE ?? 20),
     userAgent: env.USER_AGENT ?? "ffxiv-mcp-server/0.1 (+https://github.com/maymakeit/ffxiv-mcp)",

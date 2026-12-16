@@ -8,6 +8,7 @@ An MCP server that gives an AI assistant read-only access to Final Fantasy XIV d
 | [XIVAPI v2](https://v2.xivapi.com) | The game's own data sheets (items, actions, quests, recipes…) | none |
 | [Universalis](https://universalis.app) | Market board prices and sale history | none |
 | [Lodestone](https://na.finalfantasyxiv.com/lodestone/) | Character search by name and equipped gear (scraped, no API) | none |
+| [Tomestone.gg](https://tomestone.gg) | Gear per Job, with Materia, for Characters Tomestone has seen (optional) | the Owner's API token |
 
 The words used here (Character, Main, Collection, Collectible, World…) are defined in [CONTEXT.md](CONTEXT.md). Design decisions are in [docs/adr](docs/adr).
 
@@ -18,7 +19,7 @@ The words used here (Character, Main, Collection, Collectible, World…) are def
 | `ffxiv_character_find` | Find a Character's Lodestone ID by name and World |
 | `ffxiv_character_get_summary` | See a Character's completion for every Collection |
 | `ffxiv_character_list_collectibles` | List what a Character owns or is missing in one Collection, with how to obtain it |
-| `ffxiv_character_get_gear` | See a Character's equipped gear: item levels, Materia (with stat and value), glamour, job and average item level |
+| `ffxiv_character_get_gear` | See a Character's gear for a Job (optional `job`; default the Main Job, else the latest Gearset): item levels, Materia (with stat and value), glamour, Job and average item level, and which Source it came from and when |
 | `ffxiv_collection_search` | Search a Collection by name, patch or raw filters |
 | `ffxiv_collection_get_collectible` | Get every detail of one Collectible |
 | `ffxiv_data_search` | Search game data sheets with XIVAPI's query syntax |
@@ -44,6 +45,8 @@ Character tools default to the caller's **Main** when no `lodestone_id` is given
 | `XIVAUTH_URL` | `https://xivauth.net` | |
 | `REDIRECT_HOSTS` | `claude.ai,claude.com,localhost,127.0.0.1` | Hosts MCP clients may register as redirect targets (`*.example.com` allowed) |
 | `OWNER_LODESTONE_IDS` | (none) | Owner's Characters, comma-separated; the first is the Main |
+| `OWNER_MAIN_JOBS` | (none) | Main Job per Owner Character, `<Lodestone ID>:<Job>` comma-separated, e.g. `41311566:Pictomancer`; used when a gear request names no Job. Guests' Characters have none |
+| `TOMESTONE_API_TOKEN` | (none) | The Owner's Tomestone.gg API access token (Tomestone account settings). Enables gear for any Job Tomestone has, for anyone's Characters; without it gear comes from the Lodestone only |
 | `DEFAULT_LANGUAGE` | `en` | `en`, `de`, `fr` or `ja` |
 | `GUEST_CALLS_PER_MINUTE` | `20` | Tool calls per minute per Guest; the Owner is never limited |
 
@@ -66,7 +69,7 @@ claude mcp add ffxiv -e OWNER_LODESTONE_IDS=12345678 -- node /path/to/ffxiv-mcp/
 npm test          # unit tests, no network
 npm run build
 npm run typecheck # also checks scripts/ and test/
-npm run smoke     # calls every tool against the live sources; needs internet
+npm run smoke     # calls every tool against the live sources; needs internet (and TOMESTONE_API_TOKEN for the Tomestone check)
 ```
 The **CI** workflow (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build`, `npm run typecheck` and `npm test` on Node 22 for every pull request and every push to `main`. The live smoke test is not part of CI.
 
@@ -78,11 +81,11 @@ A Coolify application built from this repository's `Dockerfile` ([ADR 0002](docs
 
 **Push-to-deploy**: after CI passes on `main`, the `deploy` job (`npm run deploy`, `scripts/deploy.ts`) calls Coolify's deploy API for this app through the one route opened past Authelia, waits until `/healthz` reports the pushed commit, then checks that `/mcp` still answers 401 without a token. It needs two Actions secrets: `COOLIFY_DEPLOY_URL` (`https://<coolify>/api/v1/deploy?uuid=<app uuid>`) and `COOLIFY_DEPLOY_TOKEN` (a Coolify API token with deploy permission). The Coolify app must have **Include Source Commit in Build** on, so the image knows its commit.
 
-- **Environment**: `TRANSPORT=http`, `PUBLIC_URL=https://ffxiv.maymakeit.dev/mcp`, `ALLOWED_HOSTS=ffxiv.maymakeit.dev,ffxiv.maymakeit.com`, `OWNER_LODESTONE_IDS=<Main>,<Alts>`, `XIVAUTH_CLIENT_ID`, `XIVAUTH_CLIENT_SECRET` and `AUTH_SECRET` (both secrets kept in `/root/ffxiv-mcp/secrets/` on the homelab).
+- **Environment**: `TRANSPORT=http`, `PUBLIC_URL=https://ffxiv.maymakeit.dev/mcp`, `ALLOWED_HOSTS=ffxiv.maymakeit.dev,ffxiv.maymakeit.com`, `OWNER_LODESTONE_IDS=<Main>,<Alts>`, `OWNER_MAIN_JOBS=<Main>:<Job>`, `XIVAUTH_CLIENT_ID`, `XIVAUTH_CLIENT_SECRET`, `AUTH_SECRET` and `TOMESTONE_API_TOKEN` (the secrets are kept in `/root/ffxiv-mcp/secrets/` on the homelab; the Tomestone token in `tomestone_api_token`).
 - **XIVAuth**: an OAuth client at xivauth.net (confidential, `authorization_code`, scopes `user`, `character`, `character:all`, `refresh`, redirect `https://ffxiv.maymakeit.dev/oauth/xivauth/callback`).
 - **Check**: `curl -i https://ffxiv.maymakeit.dev/mcp` must answer **401** with a `WWW-Authenticate` header. `/healthz` is public and reports `version` and `commit`.
 - **Connect**: Claude → Settings → Connectors → Add custom connector → `https://ffxiv.maymakeit.dev/mcp`. Nothing under Advanced settings.
 
 ## Credits
 
-Data from FFXIV Collect, XIVAPI, Universalis and the Lodestone. FINAL FANTASY XIV © SQUARE ENIX CO., LTD.
+Data from FFXIV Collect, XIVAPI, Universalis, Tomestone.gg and the Lodestone. FINAL FANTASY XIV © SQUARE ENIX CO., LTD.

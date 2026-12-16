@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { gearMarkdown } from "../src/tools/character.js";
+import { gearMarkdown, noGearMarkdown } from "../src/tools/character.js";
 import { averageItemLevel, jobOf, parseCharacterPage, parseGearTooltip } from "../src/sources/lodestone.js";
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
@@ -70,7 +70,7 @@ test("the gear table shows each Materia with its stat and value", () => {
     dataCenter: "Chaos",
     slots: [3],
     gear: [{ slot: 3, slotName: "Body", ...parseGearTooltip(fixture("lodestone-tooltip-materia.html")) }]
-  });
+  }, { source: "Lodestone", notes: [] });
   assert.match(md, /\| Heavens' Eye Materia XII \(Direct Hit Rate \+54\), Savage Might Materia XII \(Determination \+54\) \|/);
   const bare = gearMarkdown({
     lodestoneId: "1",
@@ -79,8 +79,27 @@ test("the gear table shows each Materia with its stat and value", () => {
     dataCenter: "",
     slots: [3],
     gear: [{ slot: 3, slotName: "Body", name: "Test Item", category: "Body", dyes: [], materia: [{ name: "Odd Materia" }] }]
-  });
+  }, { source: "Lodestone", notes: [] });
   assert.match(bare, /\| Odd Materia \|/);
+});
+
+const someGear = { lodestoneId: "1", name: "Tudi Fruity", world: "Omega", dataCenter: "", job: "Pictomancer", slots: [], gear: [] };
+const now = Date.UTC(2026, 11, 16, 12);
+
+test("the gear answer says which Source it came from, and when", () => {
+  const tome = gearMarkdown(someGear, { source: "Tomestone", asOf: new Date("2026-12-15T02:00:00Z"), notes: ["No Job was asked for, so this is the Character's Main Job, Pictomancer."] }, now);
+  assert.match(tome, /^Source: Tomestone\.gg, last updated 2026-12-15 02:00 UTC \(1 day ago\)\./m);
+  assert.match(tome, /Main Job, Pictomancer/);
+  assert.doesNotMatch(tome, /install|plugin/i);
+  const lode = gearMarkdown(someGear, { source: "Lodestone", asOf: new Date("2026-12-16T11:58:00Z"), notes: [] }, now);
+  assert.match(lode, /^Source: the Lodestone, read 2026-12-16 11:58 UTC \(2 minutes ago\)/m);
+  assert.match(lode, /last logged out on/);
+});
+
+test("no gear data for a Job is an answer, not an error, and suggests nothing to install", () => {
+  const md = noGearMarkdown({ found: false, job: "Dancer", message: "No gear data for Dancer for Tudi Fruity: the Lodestone shows Warrior.", notes: [] });
+  assert.match(md, /No gear data for Dancer/);
+  assert.doesNotMatch(md, /install|plugin/i);
 });
 
 test("the soul crystal names the job, else the weapon names the class", () => {

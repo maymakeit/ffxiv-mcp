@@ -4,7 +4,7 @@
  * changes the HTML, only the parse* functions break.
  */
 import * as cheerio from "cheerio";
-import { fetchSource, HOUR } from "../http.js";
+import { fetchSource, fetchSourceDated, HOUR } from "../http.js";
 
 const BASE = "https://na.finalfantasyxiv.com/lodestone";
 const SOURCE = "Lodestone";
@@ -81,6 +81,13 @@ export interface EquippedGear extends CharacterPage {
   job?: string;
   averageItemLevel?: number;
   gear: (GearPiece & { slot: number; slotName: string })[];
+}
+
+/** Gear with the time its Source says it is from: when we read the Lodestone, or when Tomestone last updated it. */
+export interface DatedGear {
+  gear: EquippedGear;
+  /** Missing when the Source doesn't say. */
+  asOf?: Date;
 }
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -180,10 +187,11 @@ export class Lodestone {
 
   /**
    * A Character's equipped gear: the character page lists which slots are filled, and each slot's
-   * details come from its own tooltip page, fetched a few at a time to stay polite.
+   * details come from its own tooltip page, fetched a few at a time to stay polite. Dated by when
+   * we read the character page: the Lodestone itself doesn't say when it last updated.
    */
-  async equippedGear(lodestoneId: string, signal?: AbortSignal): Promise<EquippedGear> {
-    const page = await fetchSource<string>(`${BASE}/character/${lodestoneId}/`, {
+  async equippedGear(lodestoneId: string, signal?: AbortSignal): Promise<DatedGear> {
+    const { body: page, fetchedAt } = await fetchSourceDated<string>(`${BASE}/character/${lodestoneId}/`, {
       source: SOURCE,
       ttlMs: HOUR,
       userAgent: this.userAgent,
@@ -211,6 +219,9 @@ export class Lodestone {
     }
     const job = jobOf(gear);
     const average = averageItemLevel(gear);
-    return { lodestoneId, ...character, ...(job ? { job } : {}), ...(average !== undefined ? { averageItemLevel: average } : {}), gear };
+    return {
+      gear: { lodestoneId, ...character, ...(job ? { job } : {}), ...(average !== undefined ? { averageItemLevel: average } : {}), gear },
+      asOf: fetchedAt
+    };
   }
 }
