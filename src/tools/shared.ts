@@ -35,9 +35,14 @@ export const lodestoneIdInput = z
 export function resolveCharacter(deps: Deps, lodestoneId: string | undefined): string {
   if (lodestoneId) return lodestoneId;
   const main = deps.identity.lodestoneIds[0];
-  if (!main)
-    throw new Error("No Character given and no Main is configured. Pass lodestone_id, or find it with ffxiv_character_find.");
-  return main;
+  if (main) return main;
+  if (deps.identity.tier === "guest") {
+    throw new Error(
+      "You have no verified Character on XIVAuth, so there is no 'my' Character. Verify one at https://xivauth.net and reconnect, " +
+        "or pass lodestone_id (find it with ffxiv_character_find)."
+    );
+  }
+  throw new Error("No Character given and no Main is configured. Pass lodestone_id, or find it with ffxiv_character_find.");
 }
 
 export function text(markdown: string): CallToolResult {

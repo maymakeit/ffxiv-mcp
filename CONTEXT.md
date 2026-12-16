@@ -15,18 +15,21 @@ The numeric ID of a Character on Square Enix's Lodestone site; the key every sou
 _Avoid_: Character ID, player ID
 
 **Owner**:
-The person who runs this server and has unlimited use of it.
+The person who runs this server and has unlimited use of it. Recognised because XIVAuth has verified that they own the Owner's Main.
 _Avoid_: Admin, me
 
 **Main**:
-The Owner's default Character, used when a request says "my" without naming one.
+A caller's default Character, used when a request says "my" without naming one. The Owner's is configured; a Guest's is the first Character XIVAuth has verified for them.
 _Avoid_: Primary, default character
+
+**Verified Character**:
+A Character that XIVAuth has confirmed belongs to the signed-in user. Unverified Characters are never trusted.
 
 **Alt**:
 Any of the Owner's other Characters, used only when named.
 
 **Guest**:
-Anyone other than the Owner who signs in to use the server; subject to rate limits.
+Anyone other than the Owner who signs in with XIVAuth; rate-limited per Guest. Only their verified Characters are known, and only for their own session.
 _Avoid_: Stranger, public user
 
 ### Collections
