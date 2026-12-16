@@ -95,9 +95,16 @@ You only need this if a source gives IDs (Tomestone's own model has name, stat a
 
 ## Open questions
 
-1. Does the Tomestone profile JSON include materia per item? (Needs one call with a real token.)
-2. What does `?job=` return when Tomestone has no snapshot for that job: an error, empty gear, or the current job?
-3. Tomestone's terms of service and privacy policy. They are behind the bot wall or missing (404). Is third-party use of personal API tokens allowed, and are there rate limits? Ask the Tomestone team.
+Answered by a live call with the Owner's token (2026-12-16, from the homelab):
+
+- **Materia: yes.** Each `gear[].materia[]` has `item` (id, name) and `attributeText` such as `CRIT+54`, plus `overmeld`.
+- **`?job=` takes the Job's English name, capitalised** (`Warrior` works; `warrior`, `WAR` and the job ID `21` are silently ignored). An ignored or unknown value returns the default Gearset (the most recent, here Pictomancer), so always check that `profile.currentJob.name` matches the Job asked for.
+- **Rate limit: 60 requests a minute per token**, reported in `x-ratelimit-limit` / `x-ratelimit-remaining`.
+- `profile.gearSets` is a list of encounters, not per-Job Gearsets. `lastUpdated` is a Unix timestamp.
+
+Still open:
+
+3. Tomestone's terms of service and privacy policy. They are behind the bot wall or missing (404). Is third-party use of personal API tokens allowed? Ask the Tomestone team.
 4. How does Tomestone log people in (Discord, XIVAuth, email)? Not visible without passing the bot wall.
 5. Does Tomestone store Lodestone crawls as per-job snapshots (the `update` flag hints at it)? If so, that would widen coverage beyond plugin users.
 6. etro.gg's current API and status, and whether Teamcraft gearsets can be read publicly. The hosts were blocked here.
