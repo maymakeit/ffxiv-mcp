@@ -25,6 +25,10 @@ _Avoid_: Primary, default character
 **Verified Character**:
 A Character that XIVAuth has confirmed belongs to the signed-in user. Unverified Characters are never trusted.
 
+**Main Job**:
+The Job a Character is usually played on, used when a gear request names no Job. Not every Character has one.
+_Avoid_: Main (that is the Character)
+
 **Alt**:
 Any of the Owner's other Characters, used only when named.
 
@@ -53,6 +57,20 @@ An inventory object from the game's data, identified by its item ID.
 **Sheet**:
 A table of the game's client data (Item, Action, Quest…), addressed by sheet name and row ID.
 
+### Gear
+
+**Job**:
+A combat, crafting or gathering role a Character levels, such as Pictomancer or Warrior.
+_Avoid_: Class (only for the low-level forms of a Job), role
+
+**Gearset**:
+The Items a Character has equipped for one Job, with their Materia. One per Job.
+_Avoid_: Loadout, build. (The game's own gearset slots can hold several per Job; if those ever matter, such as for an in-game server, this term must be split.)
+
+**Materia**:
+A stat-boosting stone melded into an Item, shown as a stat and value such as CRIT+54.
+_Avoid_: Meld (the act, not the stone)
+
 ### Market
 
 **World**:
@@ -68,5 +86,5 @@ A group of Data Centers, such as Europe.
 ### Sources
 
 **Source**:
-An external service the server reads from: FFXIV Collect, XIVAPI, Universalis or the Lodestone.
+An external service the server reads from: FFXIV Collect, XIVAPI, Universalis, Tomestone or the Lodestone.
 _Avoid_: Provider, backend
