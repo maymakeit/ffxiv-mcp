@@ -13,6 +13,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import type { RequestHandler } from "express";
 import { loadConfig } from "./config.js";
+import { healthBody } from "./health.js";
 import { identityFrom } from "./identity.js";
 import { CALLBACK_PATH, createAuthServer } from "./oauth.js";
 import { createServer, createSources, SERVER_NAME, SERVER_VERSION } from "./server.js";
@@ -31,7 +32,7 @@ if (config.transport === "stdio") {
   app.set("trust proxy", true);
 
   app.get("/healthz", (_req, res) => {
-    res.json({ ok: true, name: SERVER_NAME, version: SERVER_VERSION });
+    res.json(healthBody(config));
   });
 
   const mcpPath = config.publicUrl.pathname;
