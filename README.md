@@ -54,17 +54,22 @@ claude mcp add ffxiv -e OWNER_LODESTONE_IDS=12345678 -- node /path/to/ffxiv-mcp/
 ```bash
 npm test          # unit tests, no network
 npm run build
+npm run typecheck # also checks scripts/ and test/
 npm run smoke     # calls every tool against the live sources; needs internet
 ```
 
+The **CI** workflow (`.github/workflows/ci.yml`) runs `npm ci`, `npm run build`, `npm run typecheck` and `npm test` on Node 22 for every pull request and every push to `main`. The live smoke test is not part of CI.
+
 ## Deployment (homelab)
 
-A Coolify application built from this repository's `Dockerfile` ([ADR 0002](docs/adr/0002-coolify-managed-deploy.md)). Redeploy from Coolify after merging to `main`: GitHub's push webhook can't reach Coolify yet, because the Coolify dashboard sits behind Authelia.
+A Coolify application built from this repository's `Dockerfile` ([ADR 0002](docs/adr/0002-coolify-managed-deploy.md)).
+
+**Push-to-deploy**: after CI passes on `main`, the `deploy` job (`npm run deploy`, `scripts/deploy.ts`) calls Coolify's deploy API for this app through the one route opened past Authelia, waits until `/healthz` reports the pushed commit, then checks that `/mcp` still answers 401 without a token. It needs two Actions secrets: `COOLIFY_DEPLOY_URL` (`https://<coolify>/api/v1/deploy?uuid=<app uuid>`) and `COOLIFY_DEPLOY_TOKEN` (a Coolify API token with deploy permission). The Coolify app must have **Include Source Commit in Build** on, so the image knows its commit.
 
 - **Coolify app**: public GitHub repo `maymakeit/ffxiv-mcp`, branch `main`, build pack Dockerfile, port `8000`, domains `https://ffxiv.maymakeit.dev` and `https://ffxiv.maymakeit.com`, memory limit 256 MB (the box has no swap), health check `/healthz` on host `127.0.0.1`.
 - **Environment**: `TRANSPORT=http`, `PUBLIC_URL=https://ffxiv.maymakeit.dev/mcp`, `ALLOWED_HOSTS=ffxiv.maymakeit.dev,ffxiv.maymakeit.com`, `OIDC_CLIENT_ID=claude-ffxiv-mcp`, `OWNER_LODESTONE_IDS=<Main>,<Alts>`.
 - **Authelia**: an OIDC client `claude-ffxiv-mcp` like vault-mcp's (confidential, PKCE S256, redirect `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`, audience `https://ffxiv.maymakeit.dev/mcp`, JWT access tokens).
-- **Check**: `curl -i https://ffxiv.maymakeit.dev/mcp` must answer **401** with a `WWW-Authenticate` header.
+- **Check**: `curl -i https://ffxiv.maymakeit.dev/mcp` must answer **401** with a `WWW-Authenticate` header. `/healthz` is public and reports `version` and `commit`.
 - **Connect**: Claude → Settings → Connectors → Add custom connector → `https://ffxiv.maymakeit.dev/mcp`, with the client ID and secret under Advanced settings.
 
 ## Credits

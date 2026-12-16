@@ -20,6 +20,8 @@ export interface Config {
   defaultLanguage: Language;
   guestCallsPerMinute: number;
   userAgent: string;
+  /** Git commit this build came from (Coolify's SOURCE_COMMIT), or null when unknown. */
+  commit: string | null;
 }
 
 function list(value: string | undefined): string[] {
@@ -64,6 +66,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ownerLodestoneIds,
     defaultLanguage: lang,
     guestCallsPerMinute: Number(env.GUEST_CALLS_PER_MINUTE ?? 20),
-    userAgent: env.USER_AGENT ?? "ffxiv-mcp-server/0.1 (+https://github.com/maymakeit/ffxiv-mcp)"
+    userAgent: env.USER_AGENT ?? "ffxiv-mcp-server/0.1 (+https://github.com/maymakeit/ffxiv-mcp)",
+    commit: env.SOURCE_COMMIT?.trim() || null
   };
 }
